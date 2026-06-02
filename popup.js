@@ -18,6 +18,18 @@ const footerLastSeen = document.getElementById('footerLastSeen');
 
 let soundEnabled = true;
 
+// ── Play notification sound ───────────────────────────────────────────────────
+function playNotificationSound() {
+  try {
+    const audioUrl = chrome.runtime.getURL('notification.wav');
+    const audio = new Audio(audioUrl);
+    audio.volume = 0.5;
+    audio.play().catch(e => console.log('[CRM-Monitor] Sound play error:', e));
+  } catch (err) {
+    console.error('[CRM-Monitor] Failed to play sound:', err);
+  }
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function timeAgo(ts) {
   if (!ts) return '–';
@@ -216,6 +228,14 @@ function refresh() {
     });
   });
 }
+
+// ── Message handler from background ───────────────────────────────────────────
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === 'PLAY_SOUND') {
+    playNotificationSound();
+    sendResponse({ ok: true });
+  }
+});
 
 // ── Start button ──────────────────────────────────────────────────────────────
 btnStart.addEventListener('click', async () => {
