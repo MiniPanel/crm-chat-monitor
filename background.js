@@ -7,6 +7,15 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_NAME) { /* keepalive ping */ }
 });
 
+// ── Initialize soundEnabled on first install/update ────────────────────────
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.get(['soundEnabled'], (result) => {
+    if (result.soundEnabled === undefined) {
+      chrome.storage.local.set({ soundEnabled: true });
+    }
+  });
+});
+
 // ── Message handler ────────────────────────────────────────────────────────────
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
@@ -15,7 +24,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const chats = message.chats;
     const now   = Date.now();
 
-    chrome.storage.local.get(['chatHistory'], (result) => {
+    chrome.storage.local.get(['chatHistory', 'soundEnabled'], (result) => {
       let history = result.chatHistory || [];
 
       // Deduplicate — never add a guid already in history
@@ -46,16 +55,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         type: 'basic', iconUrl: 'icon48.png', title, message: body, priority: 2
       });
 
-      // Play notification sound
-      chrome.storage.local.get(['soundEnabled'], (res) => {
-        if (res.soundEnabled !== false) {
-          // Create audio context and play sound
-          const audioUrl = chrome.runtime.getURL('notification.wav');
-          const audio = new Audio(audioUrl);
-          audio.volume = 0.5;
-          audio.play().catch(e => console.log('[CRM-Monitor] Sound play error:', e));
-        }
-      });
+      // Play notification sound (via popup if available)
+      if (result.soundEnabled !== false) {
+        chrome.runtime.sendMessage({ type: 'PLAY_SOUND' }).catch(() => {
+          // Popup not open, that's okay - notification already shown
+        });
+      }
 
       sendResponse({ ok: true, added: truly_new.length });
     });
